@@ -41,7 +41,7 @@ export function VaultView({ vault, onToggle, onRestore, onReset, onShare }: {
     return { card, analysis, theme, detail }
   }).filter(({ card, theme, detail }) => {
     const matchesTag = !tag || tag === 'completed' && card.completed || tag === theme || tag === card.platform
-    return matchesTag && (!term || [card.text, card.platform, ...card.notes, theme, ...detail].some((text) => text.toLowerCase().includes(term)))
+    return matchesTag && (!term || [card.text, card.platform, card.sourceDomain ?? '', ...card.notes, theme, ...detail].some((text) => text.toLowerCase().includes(term)))
   })
 
   async function readFile(event: ChangeEvent<HTMLInputElement>) {
@@ -110,7 +110,7 @@ export function VaultView({ vault, onToggle, onRestore, onReset, onShare }: {
           </div>
           <div className="saved-list">
             {visible.map(({ card, analysis, theme }) => <article className="saved-card" key={card.id}>
-              <div className="card-meta"><span className="tag">{theme}</span>{card.platform && <span className="tag plain">{card.platform}</span>}{card.example && <span className="tag plain">Example</span>}{card.shared && <span className="tag plain">Shared card</span>}<time dateTime={card.savedAt}>{dateFormat.format(new Date(card.savedAt))}</time></div>
+              <div className="card-meta"><span className="tag">{theme}</span>{card.platform && <span className="tag plain">{card.platform}</span>}{card.sourceDomain && <span className="tag plain">{card.sourceDomain}</span>}{card.example && <span className="tag plain">Example</span>}{card.shared && <span className="tag plain">Shared card</span>}<time dateTime={card.savedAt}>{dateFormat.format(new Date(card.savedAt))}</time></div>
               {card.shared && <details><summary>{card.shared.claim}</summary><SharedCardDetails card={card.shared} /></details>}
               {analysis && <><details>
                 <summary>{card.text.length > 145 ? card.text.slice(0, 145).trimEnd() + '…' : card.text}</summary>

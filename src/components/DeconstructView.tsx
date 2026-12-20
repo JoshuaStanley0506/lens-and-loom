@@ -1,4 +1,5 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { hostnameOf, matchesDomain } from '../../extension/src/shared/rules'
 import { ArrowDown, ArrowRight, Bookmark, BookOpen, Check, ChevronDown, Compass, ExternalLink, FileText, Flame, MessageSquare, ScanSearch, Search, Share2, ShieldCheck, Sparkles, type LucideIcon } from 'lucide-react'
 import { analyzePost } from '../engine/analyzer'
 import { platforms, samples } from '../engine/samples'
@@ -14,6 +15,14 @@ const results = [
 ] as const
 
 const sampleIcons = [Flame, ScanSearch, ArrowRight, MessageSquare]
+
+function platformForDomain(domain: string): Draft['platform'] {
+  if (matchesDomain(domain, 'youtube.com')) return 'YouTube'
+  if (matchesDomain(domain, 'instagram.com')) return 'Instagram'
+  if (matchesDomain(domain, 'x.com') || matchesDomain(domain, 'twitter.com')) return 'X'
+  if (matchesDomain(domain, 'reddit.com')) return 'Reddit'
+  return domain ? 'Other' : ''
+}
 
 function ResultCard({ index, children }: { index: number; children: ReactNode }) {
   const { Icon, title } = results[index]
@@ -32,8 +41,22 @@ export function DeconstructView({ draft, cards, onDraft, onAnalyze, onSave, onSh
   const input = useRef<HTMLTextAreaElement>(null)
   const [status, setStatus] = useState('')
   const analysis = draft.analyzed ? analyzePost(draft.text) : null
-  const existing = cards.find((card) => !card.example && !card.shared && card.text === draft.text.trim() && card.platform === draft.platform)
+  const existing = cards.find((card) => !card.example && !card.shared && card.text === draft.text.trim() && card.platform === draft.platform && card.sourceDomain === draft.sourceDomain)
   const saved = !!existing && existing.notes.every((note, index) => note === draft.notes[index])
+
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    const prefill = url.searchParams.get('prefill')
+    if (prefill === null) return
+    const source = (url.searchParams.get('source') ?? '').trim().toLowerCase().replace(/\.$/, '')
+    const sourceDomain = source.length <= 253 && hostnameOf('https://' + source) === source ? source : ''
+    const text = prefill.trim().slice(0, 6000).replace(/[\uD800-\uDBFF]$/, '')
+    url.searchParams.delete('prefill')
+    url.searchParams.delete('source')
+    window.history.replaceState(window.history.state, '', url)
+    if (!text) return
+    onAnalyze({ text, platform: platformForDomain(sourceDomain), sourceDomain: sourceDomain || undefined, notes: ['', '', ''], analyzed: true })
+  }, [onAnalyze])
 
   function analyze(next: Draft) {
     if (!next.text.trim()) {
@@ -80,6 +103,7 @@ export function DeconstructView({ draft, cards, onDraft, onAnalyze, onSave, onSh
               </div>
               <button className="button primary" type="submit"><ScanSearch size={17} aria-hidden="true" /> Analyze post <ArrowRight className="button-arrow" size={16} aria-hidden="true" /></button>
             </div>
+            {draft.sourceDomain && <p className="source-domain">Source domain · {draft.sourceDomain}</p>}
             {status && <p className="form-message" role="status">{status}</p>}
           </form>
           <div className="sample-area">

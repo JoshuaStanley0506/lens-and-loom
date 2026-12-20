@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { ArrowRight, BookOpen, Coffee, Compass, HeartHandshake, Hourglass, Play, Square, Timer } from 'lucide-react'
-import { durations, intentions, moods, type SessionWorkspace } from '../storage/vaultStore'
+import { durations, intentions, type SessionWorkspace } from '../storage/vaultStore'
 import { PageHeading } from './PageHeading'
+import { ReflectionFields } from './ReflectionFields'
 
 const intentionDetails = [
   { Icon: BookOpen, detail: 'Follow one question or idea.' },
@@ -18,7 +19,7 @@ export function MindfulSessionView({ workspace, remaining, onChange, onStart, on
   workspace: SessionWorkspace; remaining: number; onChange: (workspace: SessionWorkspace) => void
   onStart: () => void; onStop: () => void; onSave: () => void
 }) {
-  const { running, intention, goal, minutes, mood, takeaway, intentional } = workspace
+  const { running, intention, goal, minutes } = workspace
   const isReflecting = !!running && running.endedAt !== null
   const activityHeading = useRef<HTMLHeadingElement>(null)
   const initialPhase = useRef(running ? isReflecting ? 'reflect' : 'running' : 'setup')
@@ -75,28 +76,7 @@ export function MindfulSessionView({ workspace, remaining, onChange, onStart, on
           {running && isReflecting && <form onSubmit={(event) => { event.preventDefault(); onSave() }}>
             <p className="eyebrow"><span /> Session complete</p>
             <h2 ref={activityHeading} tabIndex={-1}>Take a moment to check in</h2>
-            <fieldset>
-              <legend>How do you feel now?</legend>
-              <div className="reflection-choices">
-                {moods.map((option) => <label className="choice" key={option}>
-                  <input type="radio" name="mood" required checked={mood === option} onChange={() => onChange({ ...workspace, mood: option })} />
-                  {option}
-                </label>)}
-              </div>
-            </fieldset>
-            <fieldset>
-              <legend>How did you spend the time?</legend>
-              <div className="reflection-choices">
-                {[true, false].map((option) => <label className="choice" key={String(option)}>
-                  <input type="radio" name="intentional" required checked={intentional === option} onChange={() => onChange({ ...workspace, intentional: option })} />
-                  {option ? 'Mostly intentional' : 'Mostly reactive'}
-                </label>)}
-              </div>
-            </fieldset>
-            <div className="field">
-              <label htmlFor="takeaway">One thing worth remembering… <span className="optional">Optional</span></label>
-              <input id="takeaway" value={takeaway} maxLength={300} placeholder="Write a one-sentence takeaway." onChange={(event) => onChange({ ...workspace, takeaway: event.target.value })} />
-            </div>
+            <ReflectionFields answers={workspace} onChange={(answers) => onChange({ ...workspace, ...answers })} />
             <button className="button primary" type="submit">Save reflection <ArrowRight size={16} aria-hidden="true" /></button>
           </form>}
         </section>

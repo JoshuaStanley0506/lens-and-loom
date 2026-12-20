@@ -1,0 +1,31 @@
+:root { color: #1c1917; background: #faf8f5; font: 13px/1.45 system-ui, sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; width: 340px; }
+main { padding: 17px; }
+header { display: flex; align-items: center; gap: 9px; margin-bottom: 14px; }
+h1 { font: 400 24px/1.1 Georgia, serif; letter-spacing: -.045em; margin: 0; }
+h2 { font-size: 13px; margin: 0; }
+p { margin: 0; color: #625e55; font-size: 12px; }
+.mark { display: grid; place-items: center; width: 32px; height: 32px; background: #3f6212; color: #faf8f5; border-radius: 8px; }
+.summary { display: grid; grid-template-columns: auto 1fr auto; gap: 5px 8px; align-items: center; padding: 10px; background: #edf1e3; border: 1px solid #dde5d0; border-radius: 8px; }
+.summary svg, .summary strong { color: #3f6212; }
+.summary strong { font: 400 25px Georgia, serif; }
+.phase { grid-column: 2 / -1; color: #2d490e; }
+fieldset { border: 0; padding: 0; margin: 15px 0 0; min-width: 0; }
+legend { font-weight: 700; margin-bottom: 6px; }
+.targets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.targets label, .watch { display: flex; align-items: center; gap: 5px; min-height: 28px; }
+input { font: inherit; }
+input[type="checkbox"] { accent-color: #3f6212; margin: 0; }
+.watch { margin-top: 6px; }
+form label { display: block; color: #625e55; font-size: 12px; margin-bottom: 4px; }
+.url-row { display: flex; gap: 6px; }
+input[type="url"] { min-width: 0; flex: 1; padding: 5px 7px; border: 1px solid #cec9bc; border-radius: 6px; background: #fffdf8; }
+button { border: 1px solid #3f6212; color: #faf8f5; background: #3f6212; border-radius: 6px; padding: 5px 9px; font: 650 12px/1.4 system-ui, sans-serif; cursor: pointer; }
+button:disabled { cursor: default; opacity: .65; }
+.links { display: flex; justify-content: space-between; gap: 6px; align-items: center; margin-top: 8px; }
+.links a, .text-button { color: #3f6212; font-size: 12px; }
+.links a { display: inline-flex; align-items: center; gap: 3px; }
+.text-button { border: 0; background: none; text-decoration: underline; padding: 0; }
+:focus-visible { outline: 2px solid #3f6212; outline-offset: 3px; }
+.status { margin-top: 7px; color: #3f6212; min-height: 1.35em; }

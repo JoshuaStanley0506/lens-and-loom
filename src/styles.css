@@ -71,6 +71,7 @@ textarea { resize: vertical; min-height: 70px; }
 .character-count { justify-self: end; color: var(--muted); font-size: .73rem; font-variant-numeric: tabular-nums; }
 .form-actions { display: flex; align-items: stretch; flex-direction: column; gap: 15px; margin-top: 12px; }
 .source-field { width: 100%; }
+.source-domain { margin-top: 9px; color: var(--muted); font-size: .76rem; }
 .select-wrap { position: relative; }
 .select-wrap select { appearance: none; padding-right: 31px; }
 .select-wrap svg { position: absolute; right: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }

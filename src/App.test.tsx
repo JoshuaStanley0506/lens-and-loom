@@ -2,7 +2,8 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
-import { exportJson, loadVault, parseVault } from './storage/vaultStore'
+import { exportJson, loadVault, parseVault, saveVault } from './storage/vaultStore'
+import { buildPrefillUrl, buildReflectionUrl, minute } from '../extension/src/shared/rules'
 import { encodeShareCard, type ShareCard } from './utils/shareCodec'
 
 beforeEach(() => {
@@ -117,6 +118,38 @@ describe('Lens & Loom workflows', () => {
     const saved = screen.getByRole('region', { name: 'Saved curiosity cards' })
     expect(within(saved).getByText(card.verification)).toBeInTheDocument()
     expect(within(saved).getAllByRole('button', { name: 'Share card' })).toHaveLength(2)
+  })
+
+  it('analyzes an extension prefill and records the source without keeping the query in the address bar', async () => {
+    const url = new URL(buildPrefillUrl('https://example.test', 'Everyone is buying this stock now 🍋', 'https://mobile.x.com/post')!)
+    window.history.replaceState(null, '', '/' + url.search)
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'A closer look' })).toBeVisible()
+    expect(screen.getByRole('textbox', { name: 'Post or claim' })).toHaveValue('Everyone is buying this stock now 🍋')
+    expect(screen.getByLabelText(/Source platform/)).toHaveValue('X')
+    expect(screen.getByText('Source domain · mobile.x.com')).toBeVisible()
+    expect(window.location.search).toBe('')
+    expect(loadVault().draft.sourceDomain).toBe('mobile.x.com')
+  })
+
+  it('logs an extension reflection without overwriting an in-progress web timer', () => {
+    const now = Date.now()
+    const existing = loadVault()
+    existing.session.running = { intention: 'Intentional Break', goal: '', minutes: 10, startedAt: now, endedAt: null }
+    saveVault(existing)
+    const link = new URL(buildReflectionUrl('https://example.test', {
+      id: 'd960f147-3f2b-44d8-8875-40afd351e0d1', intention: 'messages', minutes: 5,
+      startedAt: now - 5 * minute, endsAt: now, expired: true, extended: false,
+    }))
+    window.history.replaceState(null, '', '/' + link.search + link.hash)
+    render(<App />)
+    expect(screen.getByRole('heading', { name: 'Take a moment to check in' })).toBeVisible()
+    fireEvent.click(screen.getByRole('radio', { name: 'Neutral' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Mostly intentional' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save reflection' }))
+    expect(loadVault().sessions[0]).toMatchObject({ intention: 'Connect with Friends', minutes: 5, endedAt: now, intentional: true })
+    expect(loadVault().session.running).toEqual(existing.session.running)
+    expect(window.location.search).toBe('')
   })
 
   it('falls back to the analyzer when a shared link cannot be decoded', async () => {

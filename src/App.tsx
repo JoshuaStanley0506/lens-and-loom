@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { LockKeyhole } from 'lucide-react'
+import { readReflection } from '../extension/src/shared/rules'
+import { ExtensionReflectionView } from './components/ExtensionReflectionView'
+import type { ReflectionAnswers } from './components/ReflectionFields'
 import { DeconstructView } from './components/DeconstructView'
 import { formatRemaining, MindfulSessionView } from './components/MindfulSessionView'
 import { getView, Navbar } from './components/Navbar'
@@ -7,7 +10,7 @@ import { VaultView } from './components/VaultView'
 import { ShareCardModal, type ShareSource } from './components/ShareCardModal'
 import { SharedCardLanding } from './components/SharedCardLanding'
 import { readShareLink, type ShareCard } from './utils/shareCodec'
-import { blankSession, emptyVault, hasSharedCard, loadVault, recordClaim, saveVault, storageKey, type Card, type Draft, type Vault } from './storage/vaultStore'
+import { blankSession, emptyVault, hasSharedCard, loadVault, recordClaim, saveVault, storageKey, type Card, type Draft, type Intention, type Vault } from './storage/vaultStore'
 
 function readVault() {
   try {
@@ -20,6 +23,12 @@ function readVault() {
 function newId() {
   return Array.from(window.crypto.getRandomValues(new Uint32Array(4)), (value) => value.toString(16).padStart(8, '0')).join('')
 }
+
+const extensionIntentions = {
+  learn: 'Learn a Specific Topic',
+  messages: 'Connect with Friends',
+  break: 'Intentional Break',
+} satisfies Record<string, Intention>
 
 function workspaceHash(hash: string) {
   return hash === '#deconstruct' || hash === '#session' || hash === '#vault'
@@ -37,6 +46,7 @@ export function App() {
   const [storageMessage, setStorageMessage] = useState(initial.error)
   const storageLocked = useRef(!!initial.error)
   const [view, setView] = useState(getView)
+  const [extensionReflection, setExtensionReflection] = useState(() => readReflection(window.location.search))
   const [shareSearch, setShareSearch] = useState(incomingShare)
   const [shareResult, setShareResult] = useState<{ search: string; card: ShareCard | null } | null>(null)
   const [shareSource, setShareSource] = useState<ShareSource | null>(null)
@@ -66,6 +76,9 @@ export function App() {
   }, [])
 
   const update = useCallback((makeNext: (current: Vault) => Vault) => commit(makeNext(vaultRef.current)), [commit])
+  const analyzeDraft = useCallback((draft: Draft) => {
+    update((current) => ({ ...recordClaim(current, draft.text), draft }))
+  }, [update])
 
   useEffect(() => {
     const onRoute = () => {
@@ -77,6 +90,7 @@ export function App() {
       setMessage('')
       setShareSource(null)
       setShareSearch(incomingShare())
+      setExtensionReflection(readReflection(url.search))
       setView(getView())
     }
     const onStorage = (event: StorageEvent) => {
@@ -208,13 +222,32 @@ export function App() {
     setMessage('Reflection saved to your vault.')
   }
 
+  function dismissExtensionReflection() {
+    const url = new URL(window.location.href)
+    for (const name of ['reflection', 'intention', 'minutes', 'started', 'ended']) url.searchParams.delete(name)
+    window.history.replaceState(window.history.state, '', url)
+    setExtensionReflection(null)
+  }
+
+  function saveExtensionReflection({ mood, intentional, takeaway }: ReflectionAnswers) {
+    if (!extensionReflection || !mood || intentional === null) return
+    const { id, intention, minutes, startedAt, endsAt } = extensionReflection
+    const entry = { id: 'extension:' + id, intention: extensionIntentions[intention], goal: '', minutes,
+      startedAt, endedAt: endsAt, mood, intentional, takeaway: takeaway.trim() }
+    update((current) => current.sessions.some((session) => session.id === entry.id)
+      ? current
+      : { ...current, sessions: [entry, ...current.sessions] })
+    dismissExtensionReflection()
+    setMessage('Reflection saved to your vault.')
+  }
+
   function saveCard(draft: Draft) {
     if (!draft.analyzed || !draft.text.trim()) return
     const text = draft.text.trim()
     update((current) => {
-      const existing = current.cards.find((card) => !card.example && !card.shared && card.text === text && card.platform === draft.platform)
+      const existing = current.cards.find((card) => !card.example && !card.shared && card.text === text && card.platform === draft.platform && card.sourceDomain === draft.sourceDomain)
       const card: Card = existing ? { ...existing, notes: draft.notes }
-        : { id: newId(), text, platform: draft.platform, notes: draft.notes, completed: false, savedAt: new Date().toISOString() }
+        : { id: newId(), text, platform: draft.platform, sourceDomain: draft.sourceDomain, notes: draft.notes, completed: false, savedAt: new Date().toISOString() }
       return { ...current, cards: existing ? current.cards.map((item) => item.id === existing.id ? card : item) : [card, ...current.cards] }
     })
     setMessage('Curiosity card saved to your vault.')
@@ -242,9 +275,12 @@ export function App() {
         {sharedCard && <SharedCardLanding card={sharedCard} saved={hasSharedCard(vault, sharedCard)} onSave={() => saveSharedCard(sharedCard)} />}
         {showWorkspace && view === 'deconstruct' && <DeconstructView draft={vault.draft} cards={vault.cards}
           onDraft={(draft) => update((current) => ({ ...current, draft }))}
-          onAnalyze={(draft) => update((current) => ({ ...recordClaim(current, draft.text), draft }))}
+          onAnalyze={analyzeDraft}
           onSave={saveCard} onShare={setShareSource} />}
-        {showWorkspace && view === 'session' && <MindfulSessionView workspace={vault.session} remaining={remaining}
+        {showWorkspace && view === 'session' && extensionReflection && <ExtensionReflectionView key={extensionReflection.id}
+          reflection={extensionReflection} saved={vault.sessions.some((session) => session.id === 'extension:' + extensionReflection.id)}
+          onSave={saveExtensionReflection} onDismiss={dismissExtensionReflection} />}
+        {showWorkspace && view === 'session' && !extensionReflection && <MindfulSessionView workspace={vault.session} remaining={remaining}
           onChange={(session) => update((current) => ({ ...current, session }))}
           onStart={startSession} onStop={() => finish(Date.now())} onSave={saveReflection} />}
         {showWorkspace && view === 'vault' && <VaultView vault={vault} onShare={setShareSource}

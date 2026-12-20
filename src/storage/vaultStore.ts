@@ -10,7 +10,7 @@ export const moods = ['Energized & Curious', 'Neutral', 'Distracted / Anxious'] 
 export type Intention = typeof intentions[number]
 export type Minutes = typeof durations[number]
 export type Mood = typeof moods[number]
-export type Draft = { text: string; platform: Platform | ''; notes: [string, string, string]; analyzed: boolean }
+export type Draft = { text: string; platform: Platform | ''; sourceDomain?: string; notes: [string, string, string]; analyzed: boolean }
 export type Card = Omit<Draft, 'analyzed'> & { id: string; savedAt: string; completed: boolean; example?: boolean; shared?: ShareCard }
 export type RunningSession = { intention: Intention; goal: string; minutes: Minutes; startedAt: number; endedAt: number | null }
 export type Session = RunningSession & { id: string; endedAt: number; mood: Mood; takeaway: string; intentional: boolean; example?: boolean }
@@ -58,17 +58,18 @@ const isFlag = (value: unknown): value is boolean => typeof value === 'boolean'
 const isTimestamp = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 8.64e15
 const includes = (list: readonly unknown[], value: unknown) => list.includes(value)
 const isPlatform = (value: unknown) => value === '' || includes(platforms, value)
+const isSourceDomain = (value: unknown) => value === undefined || isString(value) && value.length > 0 && value.length <= 253
 const isNotes = (value: unknown) => Array.isArray(value) && value.length === 3 && value.every(isString)
 const isExample = (value: unknown) => value === undefined || isFlag(value)
 const isDate = (value: unknown) => isString(value) && Number.isFinite(Date.parse(value))
 
 function isDraft(value: unknown): value is Draft {
-  return isRecord(value) && isString(value.text) && isPlatform(value.platform) && isNotes(value.notes)
+  return isRecord(value) && isString(value.text) && isPlatform(value.platform) && isSourceDomain(value.sourceDomain) && isNotes(value.notes)
     && isFlag(value.analyzed) && (!value.analyzed || isNonempty(value.text))
 }
 
 function isCard(value: unknown): value is Card {
-  return isRecord(value) && isNonempty(value.id) && isNonempty(value.text) && isPlatform(value.platform)
+  return isRecord(value) && isNonempty(value.id) && isNonempty(value.text) && isPlatform(value.platform) && isSourceDomain(value.sourceDomain)
     && isNotes(value.notes) && isDate(value.savedAt) && isFlag(value.completed) && isExample(value.example)
     && (value.shared === undefined || parseShareCard(value.shared)?.claim === value.text)
 }
@@ -181,7 +182,7 @@ export function exportMarkdown(vault: Vault) {
     const { theme, hooks, verification, steelman, curiosity } = analyzePost(card.text)
     lines.push(
       '### ' + theme + (card.example ? ' (example)' : ''), '',
-      'Saved ' + card.savedAt.slice(0, 10) + (card.platform ? ' · ' + card.platform : ''), '',
+      'Saved ' + card.savedAt.slice(0, 10) + (card.platform ? ' · ' + card.platform : '') + (card.sourceDomain ? ' · ' + card.sourceDomain : ''), '',
       quote(card.text), '', '#### Attention hooks', '',
       ...(hooks.length ? hooks.map(({ kind, phrase, explanation }) => '- ' + kind + ' (' + phrase + ') — ' + explanation) : ['No common hooks detected.']),
       '', '#### Verification', '', ...verification.questions.map((question) => '- ' + question),
