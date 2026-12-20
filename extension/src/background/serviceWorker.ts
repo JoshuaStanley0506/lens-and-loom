@@ -37,7 +37,8 @@ chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
     if (chrome.runtime.lastError) return
     chrome.contextMenus.create({
-      id: menuId, title: 'Deconstruct Claim in Lens & Loom', contexts: ['selection'],
+      // Chromium treats a single ampersand in a native menu label as a mnemonic.
+      id: menuId, title: 'Deconstruct Claim in Lens && Loom', contexts: ['selection'],
       documentUrlPatterns: ['http://*/*', 'https://*/*'],
     }, () => {
       if (chrome.runtime.lastError) console.error(chrome.runtime.lastError.message)
